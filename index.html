@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Camera path comparison</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #18313a; background: #f7f9fa; }
+    * { box-sizing: border-box; }
+    body { max-width: 1160px; margin: 0 auto; padding: 14px; }
+    h1 { font-size: clamp(1.3rem, 5vw, 2rem); margin: 8px 0; }
+    h2 { font-size: 1.06rem; margin: 12px 0 8px; }
+    p { line-height: 1.45; color: #42535c; }
+    .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .panel { min-width: 0; }
+    canvas { width: 100%; height: clamp(300px, 38vw, 480px); display: block; touch-action: none; background: white; border: 1px solid #d4dee3; border-radius: 12px; }
+    .legend { display:flex; flex-wrap:wrap; gap: 7px 14px; margin: 14px 0; font-size: .9rem; }
+    .legend span { display:inline-flex; align-items:center; gap: 5px; }
+    i { width:12px; height:12px; display:inline-block; border-radius:50%; }
+    .preview { display:grid; grid-template-columns: minmax(0, 340px) 1fr; align-items:center; gap:14px; border:1px solid #d4dee3; border-radius:12px; background:#fff; padding:12px; }
+    .preview img { display:block; width:100%; max-height:260px; object-fit:contain; background:#f3f6f7; }
+    .preview strong { font-size:1.05rem; }
+    .preview p { margin:8px 0; }
+    .notice { font-size:.83rem; }
+    @media (max-width:720px) { .panels { grid-template-columns:1fr; } canvas { height:360px; } .preview { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <h1 id="title"></h1>
+  <p>Drag either path to rotate both. Tap a colored point to view the input image taken at that position.</p>
+  <div class="panels">
+    <section class="panel"><h2>Original selection</h2><canvas id="original" aria-label="Original selected views on the camera trajectory"></canvas></section>
+    <section class="panel"><h2>Uniform selection</h2><canvas id="uniform" aria-label="Uniform selected views on the same camera trajectory"></canvas></section>
+  </div>
+  <div class="legend">
+    <span><i style="background:#b2bcc2"></i>All camera positions</span>
+    <span id="window-legend"><i style="background:#087f91"></i>Original sampler window</span>
+    <span><i style="background:#d96b26"></i>Original primary</span>
+    <span><i style="background:#225fb3"></i>Uniform primary</span>
+  </div>
+  <div class="preview">
+    <img id="photo" alt="Selected camera frame">
+    <div><strong id="caption"></strong><p id="detail"></p></div>
+  </div>
+  <p class="notice">This page shows camera positions and selected input images. It does not display the reconstructed 3D scene.</p>
+  <script>
+  "use strict";
+  const DATA = {"title": "GTA scene: bounded FPS versus uniform views", "rows": [{"id": "0000", "xyz": [2.76691221, 0.260134046, 4.88047459]}, {"id": "0001", "xyz": [2.76486404, 0.393367107, 4.83057941]}, {"id": "0002", "xyz": [2.56110998, 0.191095408, 4.80830402]}, {"id": "0003", "xyz": [2.54880879, 0.177636797, 4.81042561]}, {"id": "0004", "xyz": [2.53881857, 0.168579935, 4.81187034]}, {"id": "0005", "xyz": [2.57655912, 0.226972958, 5.65680224]}, {"id": "0006", "xyz": [2.58599546, 0.23651916, 5.65626537]}, {"id": "0007", "xyz": [2.48621967, 0.230679432, 5.67440273]}, {"id": "0008", "xyz": [2.45042224, 0.228353686, 5.67574749]}, {"id": "0009", "xyz": [2.45040301, 0.228366365, 5.67576311]}, {"id": "0010", "xyz": [2.52285248, 0.169976719, 5.45582693]}, {"id": "0011", "xyz": [2.46297608, 0.724520372, 5.63910893]}, {"id": "0012", "xyz": [2.65950608, 0.23724597, 5.63420709]}, {"id": "0013", "xyz": [2.65666392, 0.533516059, 5.5962725]}, {"id": "0014", "xyz": [2.65343786, 0.53675897, 5.59578079]}, {"id": "0015", "xyz": [2.64851626, 0.412876535, 5.73737741]}, {"id": "0016", "xyz": [2.73121092, 0.383023546, 5.64735624]}, {"id": "0017", "xyz": [2.72523666, 0.0233546482, 3.74856105]}, {"id": "0018", "xyz": [2.74174058, 0.014884269, 3.66468123]}, {"id": "0019", "xyz": [2.73522884, 0.602354229, 3.62439491]}, {"id": "0020", "xyz": [2.80522594, 0.603459719, 3.64143542]}, {"id": "0021", "xyz": [2.80521461, 0.603433288, 3.64142564]}, {"id": "0022", "xyz": [2.80631486, 0.498589982, 3.64880972]}, {"id": "0023", "xyz": [2.75489702, 0.49966242, 3.63592385]}, {"id": "0024", "xyz": [2.70621692, 0.508947932, 3.63251111]}, {"id": "0025", "xyz": [2.73937786, 0.0597625384, 3.62011658]}, {"id": "0026", "xyz": [2.73916194, 0.279515657, 3.63095414]}, {"id": "0027", "xyz": [2.73710012, 0.464537186, 3.63042312]}, {"id": "0028", "xyz": [2.66145987, 0.468093302, 3.73561459]}, {"id": "0029", "xyz": [2.65766211, 0.38351679, 3.74154837]}, {"id": "0030", "xyz": [2.64016959, 0.376688494, 3.7468021]}, {"id": "0031", "xyz": [2.69147758, 0.375253882, 3.73209815]}, {"id": "0032", "xyz": [2.68629755, 0.363501074, 3.63516251]}, {"id": "0033", "xyz": [1.88362048, -0.0373284199, 2.04825612]}, {"id": "0034", "xyz": [1.83078369, 0.296579707, 2.01771775]}, {"id": "0035", "xyz": [1.76146949, 0.441999453, 1.9393527]}, {"id": "0036", "xyz": [1.7934733, 0.10926685, 1.94050368]}, {"id": "0037", "xyz": [2.00889052, 0.0741466054, 2.13277334]}, {"id": "0038", "xyz": [1.99697148, 0.183226122, 2.12306702]}, {"id": "0039", "xyz": [1.49558926, -0.179335542, 1.39149128]}, {"id": "0040", "xyz": [1.52943748, -0.180358449, 1.38733358]}, {"id": "0041", "xyz": [1.71646172, -0.205993831, 1.41295221]}, {"id": "0042", "xyz": [1.78783409, -0.20594167, 1.4364412]}, {"id": "0043", "xyz": [1.80110679, 0.264206664, 1.40209063]}, {"id": "0044", "xyz": [1.88431442, 0.15992446, 1.54665959]}, {"id": "0045", "xyz": [1.70653242, 0.0664750935, 1.38940944]}, {"id": "0046", "xyz": [0.9810123, -0.282803892, 0.976372839]}, {"id": "0047", "xyz": [1.09490969, -0.310895855, 1.00740639]}, {"id": "0048", "xyz": [1.01433796, -0.164123313, 0.80948448]}, {"id": "0049", "xyz": [1.21057654, -0.0297540168, 0.976389325]}, {"id": "0050", "xyz": [1.06968956, 0.0261805069, 0.769918214]}, {"id": "0051", "xyz": [1.30702471, -0.101554145, 1.03131374]}, {"id": "0052", "xyz": [1.32568092, 0.0905071128, 1.7202588]}, {"id": "0053", "xyz": [1.03468903, 0.004632333, 0.671951153]}, {"id": "0054", "xyz": [1.1297747, -0.00369713407, 0.549858395]}, {"id": "0055", "xyz": [0.978931027, 0.330396864, 0.694324245]}, {"id": "0056", "xyz": [0.821085013, 0.225799859, 0.774778881]}, {"id": "0057", "xyz": [0.667992886, -0.0530748993, -0.177597037]}, {"id": "0058", "xyz": [0.684646036, 0.243052323, -0.201500672]}, {"id": "0059", "xyz": [0.554526032, 0.200547701, -0.174308704]}, {"id": "0060", "xyz": [0.614375432, -0.132813976, -0.316579067]}, {"id": "0061", "xyz": [0.680259407, -0.0580664264, -0.430721156]}, {"id": "0062", "xyz": [0.676856854, 0.264769304, -0.448958483]}, {"id": "0063", "xyz": [0.422805686, 0.225108484, -0.199474727]}, {"id": "0064", "xyz": [0.403920935, -0.199836564, -0.181080571]}, {"id": "0065", "xyz": [0.268617152, -0.233400005, -0.705938237]}, {"id": "0066", "xyz": [0.130442378, -0.250700425, -0.986268287]}, {"id": "0067", "xyz": [0.0643778303, -0.236192688, -1.07676296]}, {"id": "0068", "xyz": [0.297317217, -0.208069641, -0.695862002]}, {"id": "0069", "xyz": [0.511362923, -0.200738208, -0.337090668]}, {"id": "0070", "xyz": [0.0279869843, -0.251159834, -1.05980834]}, {"id": "0071", "xyz": [0.0703752399, -0.00278656719, -1.10751013]}, {"id": "0072", "xyz": [0.238869708, -0.272247494, -1.1433686]}, {"id": "0073", "xyz": [0.179250525, -0.294462008, -1.05564692]}, {"id": "0074", "xyz": [-0.243549976, -0.370245777, -1.52231159]}, {"id": "0075", "xyz": [-0.23329301, -0.351993629, -1.55127505]}, {"id": "0076", "xyz": [-0.512661658, -0.385343271, -1.72642518]}, {"id": "0077", "xyz": [-0.508073098, -0.364794283, -1.73768322]}, {"id": "0078", "xyz": [-0.507175289, -0.0678706214, -1.75136776]}, {"id": "0079", "xyz": [-0.629674343, -0.238235679, -1.63781429]}, {"id": "0080", "xyz": [-0.577847608, -0.226461517, -1.77846971]}, {"id": "0081", "xyz": [-0.592443701, -0.267851456, -1.74935581]}, {"id": "0082", "xyz": [-0.582844057, -0.272169261, -1.82049739]}, {"id": "0083", "xyz": [-1.40349655, -0.293318406, -2.11813722]}, {"id": "0084", "xyz": [-1.41480739, -0.0736125847, -2.15750464]}, {"id": "0085", "xyz": [-1.40130578, 0.0205766944, -2.20789412]}, {"id": "0086", "xyz": [-1.3787192, -0.318637724, -2.11557808]}, {"id": "0087", "xyz": [-1.32286032, -0.316655105, -2.08716096]}, {"id": "0088", "xyz": [-1.49541265, -0.29496249, -2.1242666]}, {"id": "0089", "xyz": [-1.59341052, -0.295497885, -2.08146553]}, {"id": "0090", "xyz": [-1.55565101, -0.302736854, -2.02898528]}, {"id": "0091", "xyz": [-1.51817505, -0.118248484, -2.08562015]}, {"id": "0092", "xyz": [-1.66479224, -0.219575885, -2.15704202]}, {"id": "0093", "xyz": [-1.61669638, -0.177938742, -2.28874181]}, {"id": "0094", "xyz": [-1.61729497, -0.190193651, -2.27783462]}, {"id": "0095", "xyz": [-2.44728256, -0.174060257, -2.33549749]}, {"id": "0096", "xyz": [-2.41145826, -0.105129422, -2.39809386]}, {"id": "0097", "xyz": [-2.35583638, 0.0192925362, -2.47798522]}, {"id": "0098", "xyz": [-2.35484695, 0.202007489, -2.49530658]}, {"id": "0099", "xyz": [-2.46426406, 0.217627445, -2.2738466]}, {"id": "0100", "xyz": [-2.20649348, -0.252908739, -2.40314065]}, {"id": "0101", "xyz": [-2.1991788, -0.224667226, -2.45376575]}, {"id": "0102", "xyz": [-2.20481515, 0.0290640549, -2.34365353]}, {"id": "0103", "xyz": [-2.223157, 0.127675229, -2.26353356]}, {"id": "0104", "xyz": [-2.24094373, 0.128490162, -2.23752787]}, {"id": "0105", "xyz": [-2.2094213, 0.2554042, -2.46264329]}, {"id": "0106", "xyz": [-3.07238745, -0.102028211, -2.50779132]}, {"id": "0107", "xyz": [-3.097005, -0.320792206, -2.4380354]}, {"id": "0108", "xyz": [-3.07748828, 0.0636023178, -2.55382999]}, {"id": "0109", "xyz": [-3.18495047, 0.143042729, -2.53959005]}, {"id": "0110", "xyz": [-2.20063137, -0.102770468, -2.38755247]}, {"id": "0111", "xyz": [-3.94876952, -0.100499846, -2.4820016]}, {"id": "0112", "xyz": [-3.95016029, 0.0398421895, -2.53191941]}, {"id": "0113", "xyz": [-3.8372886, -0.171350907, -2.53586307]}, {"id": "0114", "xyz": [-3.99339389, -0.199572758, -2.71667758]}, {"id": "0115", "xyz": [-3.98478899, -0.341809174, -2.67096186]}, {"id": "0116", "xyz": [-3.91851796, -0.130369355, -2.8469357]}, {"id": "0117", "xyz": [-3.85865643, -0.028891555, -2.9182785]}, {"id": "0118", "xyz": [-3.85923153, 0.162265479, -2.92868041]}, {"id": "0119", "xyz": [-3.91271906, -0.252932332, -2.66603335]}, {"id": "0120", "xyz": [-3.89806443, -0.161485209, -2.60030943]}, {"id": "0121", "xyz": [-4.02414967, -0.0837231657, -2.5874601]}, {"id": "0122", "xyz": [-4.02468186, 0.0910339892, -2.5573725]}, {"id": "0123", "xyz": [-4.00603066, 0.0592664602, -2.54965251]}, {"id": "0124", "xyz": [-4.86428592, -0.21997161, -2.40146698]}, {"id": "0125", "xyz": [-4.95696941, -0.140267775, -2.65388972]}, {"id": "0126", "xyz": [-4.94914395, 0.028632499, -2.64727408]}, {"id": "0127", "xyz": [-4.88276594, -0.132489415, -2.68450143]}, {"id": "0128", "xyz": [-4.94171528, -0.257577906, -2.66735168]}, {"id": "0129", "xyz": [-4.12367181, -0.324677088, -2.90237381]}, {"id": "0130", "xyz": [-4.12049543, -0.305001003, -2.91369406]}, {"id": "0131", "xyz": [-4.12132511, -0.298551723, -2.91864175]}], "original_window": 51, "selections": {"scene_original": ["0004", "0015", "0025", "0038", "0041", "0048"], "scene_uniform": ["0000", "0032", "0052", "0074", "0107", "0131"]}, "images": {"scene_original": {"0004": "scene_original/0004.jpg", "0015": "scene_original/0015.jpg", "0025": "scene_original/0025.jpg", "0038": "scene_original/0038.jpg", "0041": "scene_original/0041.jpg", "0048": "scene_original/0048.jpg"}, "scene_uniform": {"0000": "scene_uniform/0000.jpg", "0032": "scene_uniform/0032.jpg", "0052": "scene_uniform/0052.jpg", "0074": "scene_uniform/0074.jpg", "0107": "scene_uniform/0107.jpg", "0131": "scene_uniform/0131.jpg"}}};
+  document.getElementById('title').textContent=DATA.title;
+  if(DATA.original_window===null)document.getElementById('window-legend').style.display='none';
+  const canvases=['scene_original','scene_uniform'].map((name,i)=>({name,el:document.getElementById(i?'uniform':'original')}));
+  const all=DATA.rows.map(row=>row.xyz), ids=DATA.rows.map(row=>row.id);
+  const selected=Object.fromEntries(canvases.map(({name})=>[name,new Set(DATA.selections[name])]));
+  const center=[0,1,2].map(k=>all.reduce((sum,p)=>sum+p[k],0)/all.length);
+  let yaw=-.65,pitch=.48,zoom=1;
+  const active=new Map();let pinch=null;
+  const projections=new Map();
+  function draw({name,el}) {
+    const bounds=el.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+    const w=bounds.width,h=bounds.height;
+    if(el.width!==Math.round(w*dpr)||el.height!==Math.round(h*dpr)) {el.width=Math.round(w*dpr);el.height=Math.round(h*dpr);}
+    const ctx=el.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    const rotated=all.map(p=>{
+      const x=p[0]-center[0],y=p[1]-center[1],z=p[2]-center[2];
+      const a=x*Math.cos(yaw)-y*Math.sin(yaw), b=x*Math.sin(yaw)+y*Math.cos(yaw);
+      return [a,b*Math.cos(pitch)-z*Math.sin(pitch),b*Math.sin(pitch)+z*Math.cos(pitch)];
+    });
+    const extent=Math.max(.01,...rotated.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))));
+    const scale=Math.min(w*.43,h*.42)/extent*zoom;
+    const pixels=rotated.map(([x,y])=>[w/2+x*scale,h/2-y*scale]);
+    projections.set(name,pixels);
+    function segment(start,end,color,width) {
+      ctx.beginPath();for(let i=start;i<end;i++)i===start?ctx.moveTo(...pixels[i]):ctx.lineTo(...pixels[i]);
+      ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=color;ctx.stroke();
+    }
+    segment(0,all.length,'#b2bcc2',2);
+    if(name==='scene_original'&&DATA.original_window!==null)segment(0,DATA.original_window,'#087f91',4);
+    for(const [x,y] of pixels){ctx.beginPath();ctx.arc(x,y,1.7,0,Math.PI*2);ctx.fillStyle='#93a5ae';ctx.fill();}
+    const marker=name==='scene_original'?'#d96b26':'#225fb3';
+    // Draw farther markers first, so nearby markers remain tappable.
+    const visible=DATA.rows.map((row,i)=>({id:row.id,i,z:rotated[i][2]})).filter(row=>selected[name].has(row.id)).sort((a,b)=>a.z-b.z);
+    for(const row of visible){const [x,y]=pixels[row.i];ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fillStyle=marker;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();}
+  }
+  function drawBoth(){for(const c of canvases)draw(c);}
+  function show(name,id) {
+    const image=DATA.images[name][id];
+    const photo=document.getElementById('photo');
+    photo.src=image;photo.alt=`Image from camera frame ${id}`;
+    document.getElementById('caption').textContent=`${name==='scene_original'?'Original':'Uniform'} · frame ${id}`;
+    document.getElementById('detail').textContent=`Position ${ids.indexOf(id)+1} of ${ids.length} along the camera path.`;
+  }
+  for(const {name,el} of canvases){
+    el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);active.set(e.pointerId,[e.clientX,e.clientY]);});
+    el.addEventListener('pointermove',e=>{
+      if(!active.has(e.pointerId))return;
+      const previous=active.get(e.pointerId);active.set(e.pointerId,[e.clientX,e.clientY]);
+      if(active.size===1){yaw+=(e.clientX-previous[0])*.008;pitch=Math.max(-1.45,Math.min(1.45,pitch+(e.clientY-previous[1])*.008));drawBoth();}
+      if(active.size===2){const [a,b]=[...active.values()];const next=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom=Math.max(.75,Math.min(2.5,zoom*next/pinch));pinch=next;drawBoth();}
+    });
+    el.addEventListener('pointerup',e=>{
+      const start=active.get(e.pointerId);active.delete(e.pointerId);pinch=null;
+      if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>9)return;
+      const box=el.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top;
+      const pixel=projections.get(name);
+      let nearest=null, distance=22*22;
+      DATA.rows.forEach((row,i)=>{if(!selected[name].has(row.id))return;const d=(pixel[i][0]-x)**2+(pixel[i][1]-y)**2;if(d<distance){nearest=row.id;distance=d;}});
+      if(nearest!==null)show(name,nearest);
+    });
+    el.addEventListener('pointercancel',e=>{active.delete(e.pointerId);pinch=null;});
+    el.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.75,Math.min(2.5,zoom*(e.deltaY<0?1.09:1/1.09)));drawBoth();},{passive:false});
+  }
+  window.addEventListener('resize',drawBoth);drawBoth();show('scene_original',DATA.selections.scene_original[0]);
+  </script>
+</body>
+</html>
